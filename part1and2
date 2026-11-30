@@ -1,0 +1,374 @@
+
+#include <iostream>
+#include <string>
+#include <fstream>
+#include <limits>
+#include <algorithm>
+using namespace std;
+struct User
+{
+    string name;
+    int id;
+    string skill_offered;
+    string skill_required;
+    string availability;
+};
+struct Session
+{
+    int session_id;
+    int mentor_id;
+    string topic;
+    string date;
+    int capacity;
+    int booked;
+    int hours;
+    int rate;
+    string status;
+};
+User u[100];
+Session s[100];
+int n = 0;
+int sessionCount = 0;
+int getNumber(string message)
+{
+    int value;
+
+    cout << message;
+
+    while (!(cin >> value))
+    {
+        cout << "Enter a valid number: ";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+    return value;
+}
+string getText(string message)
+{
+    string value;
+
+    do
+    {
+        cout << message;
+        getline(cin, value);
+
+        if (value.empty())
+            cout << "Cannot be empty. Try again.\n";
+
+    } while (value.empty());
+
+    return value;
+}
+
+int findUser(int id)
+{
+    for (int i = 0; i < n; i++)
+    {
+        if (u[i].id == id)
+            return i;
+    }
+
+    return -1;
+}
+
+void saveUsers()
+{
+    ofstream fout("peertopeer.txt");
+
+    for (int i = 0; i < n; i++)
+    {
+        fout << u[i].name << endl;
+        fout << u[i].id << endl;
+        fout << u[i].skill_offered << endl;
+        fout << u[i].skill_required << endl;
+        fout << u[i].availability << endl;
+    }
+
+    fout.close();
+}
+
+void loadUsers()
+{
+    ifstream fin("peertopeer.txt");
+    n = 0;
+
+    while (n < 100 && getline(fin, u[n].name))
+    {
+        fin >> u[n].id;
+        fin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        getline(fin, u[n].skill_offered);
+        getline(fin, u[n].skill_required);
+        getline(fin, u[n].availability);
+
+        n++;
+    }
+
+    fin.close();
+}
+
+void registerUser()
+{
+    if (n >= 100)
+    {
+        cout << "User limit reached.\n";
+        return;
+    }
+
+    User temp;
+
+    temp.name = getText("Enter name: ");
+    temp.id = getNumber("Enter ID: ");
+
+    if (findUser(temp.id) != -1)
+    {
+        cout << "ID already exists.\n";
+        return;
+    }
+
+    temp.skill_offered = getText("Enter skill offered: ");
+    temp.skill_required = getText("Enter skill required: ");
+    temp.availability = getText("Enter availability: ");
+
+    u[n] = temp;
+    n++;
+
+    saveUsers();
+
+    cout << "User registered successfully.\n";
+}
+
+void displayUsers()
+{
+    for (int i = 0; i < n; i++)
+    {
+        cout << "\nName: " << u[i].name;
+        cout << "\nID: " << u[i].id;
+        cout << "\nSkill Offered: " << u[i].skill_offered;
+        cout << "\nSkill Required: " << u[i].skill_required;
+        cout << "\nAvailability: " << u[i].availability << endl;
+    }
+}
+
+void searchUser()
+{
+    int id = getNumber("Enter user ID: ");
+
+    int index = findUser(id);
+
+    if (index == -1)
+    {
+        cout << "User not found.\n";
+        return;
+    }
+
+    cout << "Name: " << u[index].name << endl;
+    cout << "ID: " << u[index].id << endl;
+    cout << "Skill Offered: " << u[index].skill_offered << endl;
+    cout << "Skill Required: " << u[index].skill_required << endl;
+    cout << "Availability: " << u[index].availability << endl;
+}
+
+void modifyUser()
+{
+    int id = getNumber("Enter user ID to modify: ");
+
+    int index = findUser(id);
+
+    if (index == -1)
+    {
+        cout << "User not found.\n";
+        return;
+    }
+
+    cout << "Enter new details:\n";
+
+    u[index].name = getText("Enter name: ");
+    u[index].skill_offered = getText("Enter skill offered: ");
+    u[index].skill_required = getText("Enter skill required: ");
+    u[index].availability = getText("Enter availability: ");
+
+    saveUsers();
+
+    cout << "User details updated successfully.\n";
+}
+
+void saveSessions()
+{
+    ofstream fout("sessions.txt");
+
+    for (int i = 0; i < sessionCount; i++)
+    {
+        fout << s[i].session_id << endl;
+        fout << s[i].mentor_id << endl;
+        fout << s[i].topic << endl;
+        fout << s[i].date << endl;
+        fout << s[i].capacity << endl;
+        fout << s[i].booked << endl;
+        fout << s[i].hours << endl;
+        fout << s[i].rate << endl;
+        fout << s[i].status << endl;
+    }
+
+    fout.close();
+}
+
+void loadSessions()
+{
+    ifstream fin("sessions.txt");
+    sessionCount = 0;
+
+    while (sessionCount < 100 &&
+           fin >> s[sessionCount].session_id)
+    {
+        fin >> s[sessionCount].mentor_id;
+        fin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        getline(fin, s[sessionCount].topic);
+        getline(fin, s[sessionCount].date);
+
+        fin >> s[sessionCount].capacity;
+        fin >> s[sessionCount].booked;
+        fin >> s[sessionCount].hours;
+        fin >> s[sessionCount].rate;
+
+        fin.ignore(numeric_limits<streamsize>::max(), '\n');
+        getline(fin, s[sessionCount].status);
+
+        sessionCount++;
+    }
+
+    fin.close();
+}
+
+int findSession(int id)
+{
+    for (int i = 0; i < sessionCount; i++)
+    {
+        if (s[i].session_id == id)
+            return i;
+    }
+
+    return -1;
+}
+
+void createSession()
+{
+    if (sessionCount >= 100)
+    {
+        cout << "Session limit reached.\n";
+        return;
+    }
+
+    Session temp;
+
+    temp.session_id = getNumber("Enter session ID: ");
+
+    if (findSession(temp.session_id) != -1)
+    {
+        cout << "Session ID already exists.\n";
+        return;
+    }
+
+    temp.mentor_id = getNumber("Enter mentor ID: ");
+
+    if (findUser(temp.mentor_id) == -1)
+    {
+        cout << "Mentor not found.\n";
+        return;
+    }
+
+    temp.topic = getText("Enter session topic: ");
+    temp.date = getText("Enter session date: ");
+    temp.capacity = getNumber("Enter session capacity: ");
+
+    temp.booked = 0;
+    temp.hours = 0;
+    temp.rate = 0;
+    temp.status = "Pending";
+
+    s[sessionCount] = temp;
+    sessionCount++;
+
+    saveSessions();
+
+    cout << "Session created successfully.\n";
+}
+
+void displaySessions()
+{
+    for (int i = 0; i < sessionCount; i++)
+    {
+        cout << "\nSession ID: " << s[i].session_id;
+        cout << "\nMentor ID: " << s[i].mentor_id;
+        cout << "\nTopic: " << s[i].topic;
+        cout << "\nDate: " << s[i].date;
+        cout << "\nCapacity: " << s[i].capacity;
+        cout << "\nBooked: " << s[i].booked;
+        cout << "\nStatus: " << s[i].status << endl;
+    }
+}
+
+int main()
+{
+    loadUsers();
+    loadSessions();
+
+    int choice;
+
+    do
+    {
+        cout << "\n===== PEER LEARNING SYSTEM =====\n";
+        cout << "1. Register User\n";
+        cout << "2. View All Users\n";
+        cout << "3. Search User\n";
+        cout << "4. Modify User\n";
+        cout << "5. Create Session\n";
+        cout << "6. View Sessions\n";
+        cout << "0. Exit\n";
+
+        choice = getNumber("Enter your choice: ");
+
+        switch (choice)
+        {
+            case 1:
+                registerUser();
+                break;
+
+            case 2:
+                displayUsers();
+                break;
+
+            case 3:
+                searchUser();
+                break;
+
+            case 4:
+                modifyUser();
+                break;
+
+            case 5:
+                createSession();
+                break;
+
+            case 6:
+                displaySessions();
+                break;
+
+            case 0:
+                saveUsers();
+                saveSessions();
+                cout << "Data saved. Exiting...\n";
+                break;
+
+            default:
+                cout << "Invalid choice.\n";
+        }
+
+    } while (choice != 0);
+
+    return 0;
+}
