@@ -1,0 +1,1498 @@
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <limits>
+#include <algorithm>
+#include <iomanip>
+
+using namespace std;
+
+struct User
+{
+    string name;
+    int id;
+    string skill_offered;
+    string skill_required;
+    string availability;
+};
+
+struct Session
+{
+    int id;
+    int mentorID;
+    string topic;
+    string category;
+    string date;
+    int capacity;
+    double hours;
+    double rate;
+    string status;
+};
+
+struct Booking
+{
+    int id;
+    int sessionID;
+    int learnerID;
+    string status;
+    string attendance;
+    string feedback;
+    int rating;
+    double totalFee;
+    double paid;
+    double refunded;
+};
+
+struct Waiting
+{
+    int sessionID;
+    int learnerID;
+};
+
+vector<User> users;
+vector<Session> sessions;
+vector<Booking> bookings;
+vector<Waiting> waitingList;
+
+int nextBookingID = 1;
+
+string getText(string message)
+{
+    string value;
+    cout << message;
+    getline(cin >> ws, value);
+    return value;
+}
+
+int getInt(string message)
+{
+    int value;
+
+    while (true)
+    {
+        cout << message;
+
+        if (cin >> value)
+        {
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return value;
+        }
+
+        cout << "Invalid input. Enter a number.\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+}
+
+double getDouble(string message)
+{
+    double value;
+
+    while (true)
+    {
+        cout << message;
+
+        if (cin >> value)
+        {
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (value >= 0)
+                return value;
+        }
+
+        cout << "Invalid value. Enter a non-negative number.\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+}
+
+int findUser(int id)
+{
+    for (int i = 0; i < (int)users.size(); i++)
+    {
+        if (users[i].id == id)
+            return i;
+    }
+
+    return -1;
+}
+
+int findSession(int id)
+{
+    for (int i = 0; i < (int)sessions.size(); i++)
+    {
+        if (sessions[i].id == id)
+            return i;
+    }
+
+    return -1;
+}
+
+int findBooking(int id)
+{
+    for (int i = 0; i < (int)bookings.size(); i++)
+    {
+        if (bookings[i].id == id)
+            return i;
+    }
+
+    return -1;
+}
+
+int findLearnerBooking(int sessionID, int learnerID)
+{
+    for (int i = 0; i < (int)bookings.size(); i++)
+    {
+        if (bookings[i].sessionID == sessionID &&
+            bookings[i].learnerID == learnerID &&
+            bookings[i].status != "Cancelled")
+        {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+void registerUser()
+{
+    User u;
+
+    u.id = getInt("Enter learner ID: ");
+
+    if (u.id <= 0)
+    {
+        cout << "ID must be positive.\n";
+        return;
+    }
+
+    if (findUser(u.id) != -1)
+    {
+        cout << "Duplicate learner ID.\n";
+        return;
+    }
+
+    u.name = getText("Enter name: ");
+    u.skill_offered = getText("Enter skill offered: ");
+    u.skill_required = getText("Enter skill required: ");
+    u.availability = getText("Enter availability: ");
+
+    if (u.name.empty() ||
+        u.skill_offered.empty() ||
+        u.skill_required.empty() ||
+        u.availability.empty())
+    {
+        cout << "All fields are mandatory.\n";
+        return;
+    }
+
+    users.push_back(u);
+    cout << "Learner registered successfully.\n";
+}
+
+void displayUsers()
+{
+    if (users.empty())
+    {
+        cout << "No learners registered.\n";
+        return;
+    }
+
+    cout << "\n========== LEARNERS ==========\n";
+
+    for (int i = 0; i < (int)users.size(); i++)
+    {
+        cout << "\nID: " << users[i].id;
+        cout << "\nName: " << users[i].name;
+        cout << "\nSkill offered: " << users[i].skill_offered;
+        cout << "\nSkill required: " << users[i].skill_required;
+        cout << "\nAvailability: " << users[i].availability << "\n";
+    }
+}
+
+void searchUser()
+{
+    int id = getInt("Enter learner ID: ");
+    int index = findUser(id);
+
+    if (index == -1)
+    {
+        cout << "Learner not found.\n";
+        return;
+    }
+
+    cout << "\nName: " << users[index].name;
+    cout << "\nSkill offered: " << users[index].skill_offered;
+    cout << "\nSkill required: " << users[index].skill_required;
+    cout << "\nAvailability: " << users[index].availability << "\n";
+}
+
+void modifyUser()
+{
+    int id = getInt("Enter learner ID to modify: ");
+    int index = findUser(id);
+
+    if (index == -1)
+    {
+        cout << "Learner not found.\n";
+        return;
+    }
+
+    users[index].name = getText("Enter new name: ");
+    users[index].skill_offered = getText("Enter new skill offered: ");
+    users[index].skill_required = getText("Enter new skill required: ");
+    users[index].availability = getText("Enter new availability: ");
+
+    cout << "Learner details modified.\n";
+}
+
+void findPeerMatches()
+{
+    int id = getInt("Enter your learner ID: ");
+    int index = findUser(id);
+
+    if (index == -1)
+    {
+        cout << "Learner not found.\n";
+        return;
+    }
+
+    bool found = false;
+    cout << "\n========== PEER MATCHES ==========\n";
+
+    for (int i = 0; i < (int)users.size(); i++)
+    {
+        if (i != index &&
+            users[i].skill_offered == users[index].skill_required &&
+            users[i].skill_required == users[index].skill_offered)
+        {
+            cout << "\nID: " << users[i].id;
+            cout << "\nName: " << users[i].name;
+            cout << "\nSkill offered: " << users[i].skill_offered;
+            cout << "\nSkill required: " << users[i].skill_required;
+            cout << "\nAvailability: " << users[i].availability << "\n";
+
+            found = true;
+        }
+    }
+
+    if (!found)
+        cout << "No matching peers found.\n";
+}
+
+void createSession()
+{
+    Session s;
+
+    s.id = getInt("Enter session ID: ");
+
+    if (s.id <= 0 || findSession(s.id) != -1)
+    {
+        cout << "Invalid or duplicate session ID.\n";
+        return;
+    }
+
+    s.mentorID = getInt("Enter mentor ID: ");
+
+    if (findUser(s.mentorID) == -1)
+    {
+        cout << "Mentor does not exist.\n";
+        return;
+    }
+
+    s.topic = getText("Enter topic: ");
+    s.category = getText("Enter category: ");
+    s.date = getText("Enter date: ");
+    s.capacity = getInt("Enter capacity: ");
+    s.hours = getDouble("Enter session hours: ");
+    s.rate = getDouble("Enter hourly rate: ");
+
+    if (s.topic.empty() || s.category.empty() ||
+        s.date.empty() || s.capacity <= 0 ||
+        s.hours <= 0)
+    {
+        cout << "Invalid session details.\n";
+        return;
+    }
+
+    s.status = "Active";
+    sessions.push_back(s);
+
+    cout << "Session created successfully.\n";
+}
+
+void displaySessions()
+{
+    if (sessions.empty())
+    {
+        cout << "No sessions available.\n";
+        return;
+    }
+
+    for (int i = 0; i < (int)sessions.size(); i++)
+    {
+        cout << "\nSession ID: " << sessions[i].id;
+        cout << "\nMentor ID: " << sessions[i].mentorID;
+        cout << "\nTopic: " << sessions[i].topic;
+        cout << "\nCategory: " << sessions[i].category;
+        cout << "\nDate: " << sessions[i].date;
+        cout << "\nCapacity: " << sessions[i].capacity;
+        cout << "\nHours: " << sessions[i].hours;
+        cout << "\nRate: " << sessions[i].rate;
+        cout << "\nStatus: " << sessions[i].status << "\n";
+    }
+}
+
+int occupiedSeats(int sessionID)
+{
+    int count = 0;
+
+    for (int i = 0; i < (int)bookings.size(); i++)
+    {
+        if (bookings[i].sessionID == sessionID &&
+            (bookings[i].status == "Confirmed" ||
+             bookings[i].status == "Completed"))
+        {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+void bookSession()
+{
+    int sessionID = getInt("Enter session ID: ");
+    int learnerID = getInt("Enter learner ID: ");
+    int si = findSession(sessionID);
+
+    if (si == -1 || findUser(learnerID) == -1)
+    {
+        cout << "Invalid session or learner ID.\n";
+        return;
+    }
+
+    if (sessions[si].status != "Active")
+    {
+        cout << "Session is not active.\n";
+        return;
+    }
+
+    if (sessions[si].mentorID == learnerID)
+    {
+        cout << "Mentor cannot book their own session.\n";
+        return;
+    }
+
+    if (findLearnerBooking(sessionID, learnerID) != -1)
+    {
+        cout << "Duplicate booking is not allowed.\n";
+        return;
+    }
+
+    Booking b;
+
+    b.id = nextBookingID++;
+    b.sessionID = sessionID;
+    b.learnerID = learnerID;
+    b.attendance = "Not Marked";
+    b.feedback = "No Feedback";
+    b.rating = 0;
+    b.totalFee = sessions[si].hours * sessions[si].rate;
+    b.paid = 0;
+    b.refunded = 0;
+
+    if (occupiedSeats(sessionID) < sessions[si].capacity)
+    {
+        b.status = "Pending";
+        cout << "Booking created. Waiting for approval.\n";
+    }
+    else
+    {
+        b.status = "Waiting";
+
+        Waiting w;
+        w.sessionID = sessionID;
+        w.learnerID = learnerID;
+        waitingList.push_back(w);
+
+        cout << "Session is full. Added to waiting list.\n";
+    }
+
+    bookings.push_back(b);
+
+    cout << "Booking ID: " << b.id;
+    cout << "\nTotal fee: " << b.totalFee << "\n";
+}
+
+void promoteWaiting(int sessionID)
+{
+    int si = findSession(sessionID);
+
+    if (si == -1)
+        return;
+
+    if (occupiedSeats(sessionID) >= sessions[si].capacity)
+        return;
+
+    for (int i = 0; i < (int)waitingList.size(); i++)
+    {
+        if (waitingList[i].sessionID == sessionID)
+        {
+            int bi = findLearnerBooking(
+                sessionID, waitingList[i].learnerID
+            );
+
+            if (bi != -1 && bookings[bi].status == "Waiting")
+            {
+                bookings[bi].status = "Pending";
+
+                cout << "Waiting learner "
+                     << bookings[bi].learnerID
+                     << " promoted to Pending.\n";
+
+                waitingList.erase(waitingList.begin() + i);
+                return;
+            }
+        }
+    }
+}
+
+void approveBooking()
+{
+    int id = getInt("Enter booking ID: ");
+    int bi = findBooking(id);
+
+    if (bi == -1)
+    {
+        cout << "Booking not found.\n";
+        return;
+    }
+
+    if (bookings[bi].status != "Pending")
+    {
+        cout << "Only pending bookings can be approved.\n";
+        return;
+    }
+
+    int si = findSession(bookings[bi].sessionID);
+
+    if (si == -1)
+    {
+        cout << "Session not found.\n";
+        return;
+    }
+
+    if (occupiedSeats(bookings[bi].sessionID) >= sessions[si].capacity)
+    {
+        cout << "Session is full. Cannot approve.\n";
+        return;
+    }
+
+    bookings[bi].status = "Confirmed";
+    cout << "Booking approved successfully.\n";
+}
+
+void markAttendance()
+{
+    int id = getInt("Enter booking ID: ");
+    int bi = findBooking(id);
+
+    if (bi == -1 || bookings[bi].status != "Confirmed")
+    {
+        cout << "Valid confirmed booking not found.\n";
+        return;
+    }
+
+    string value = getText("Enter Present or Absent: ");
+
+    if (value != "Present" && value != "Absent")
+    {
+        cout << "Invalid attendance value.\n";
+        return;
+    }
+
+    bookings[bi].attendance = value;
+    cout << "Attendance updated.\n";
+}
+
+void giveFeedback()
+{
+    int id = getInt("Enter booking ID: ");
+    int bi = findBooking(id);
+
+    if (bi == -1 ||
+        bookings[bi].status != "Confirmed" ||
+        bookings[bi].attendance != "Present")
+    {
+        cout << "Feedback requires a confirmed booking with Present attendance.\n";
+        return;
+    }
+
+    int rating = getInt("Enter rating from 1 to 5: ");
+
+    if (rating < 1 || rating > 5)
+    {
+        cout << "Rating must be from 1 to 5.\n";
+        return;
+    }
+
+    string feedback = getText("Enter feedback: ");
+
+    if (feedback.empty())
+    {
+        cout << "Feedback cannot be empty.\n";
+        return;
+    }
+
+    bookings[bi].rating = rating;
+    bookings[bi].feedback = feedback;
+    cout << "Feedback saved.\n";
+}
+
+void completeSession()
+{
+    int id = getInt("Enter booking ID: ");
+    int bi = findBooking(id);
+
+    if (bi == -1 || bookings[bi].status != "Confirmed")
+    {
+        cout << "Only confirmed bookings can be completed.\n";
+        return;
+    }
+
+    if (bookings[bi].attendance != "Present")
+    {
+        cout << "Attendance must be Present.\n";
+        return;
+    }
+
+    bookings[bi].status = "Completed";
+    cout << "Booking completed.\n";
+}
+
+void makePayment()
+{
+    int id = getInt("Enter booking ID: ");
+    int bi = findBooking(id);
+
+    if (bi == -1 ||
+        (bookings[bi].status != "Confirmed" &&
+         bookings[bi].status != "Completed"))
+    {
+        cout << "Payment requires a confirmed or completed booking.\n";
+        return;
+    }
+
+    double amount = getDouble("Enter payment amount: ");
+    double balance = bookings[bi].totalFee - bookings[bi].paid;
+
+    if (amount <= 0 || amount > balance)
+    {
+        cout << "Invalid payment amount.\n";
+        return;
+    }
+
+    bookings[bi].paid += amount;
+
+    cout << "Payment successful.\n";
+    cout << "Remaining balance: "
+         << bookings[bi].totalFee - bookings[bi].paid << "\n";
+}
+
+void refundIndex(int bi)
+{
+    double refundable = bookings[bi].paid - bookings[bi].refunded;
+
+    if (refundable > 0)
+    {
+        bookings[bi].refunded += refundable;
+        cout << "Refunded amount: " << refundable << "\n";
+    }
+    else
+    {
+        cout << "No amount available for refund.\n";
+    }
+}
+
+void refundBooking()
+{
+    int id = getInt("Enter booking ID: ");
+    int bi = findBooking(id);
+
+    if (bi == -1)
+    {
+        cout << "Booking not found.\n";
+        return;
+    }
+
+    if (bookings[bi].status != "Cancelled")
+    {
+        cout << "Refund is available only for cancelled bookings.\n";
+        return;
+    }
+
+    refundIndex(bi);
+}
+
+void cancelBooking()
+{
+    int id = getInt("Enter booking ID: ");
+    int bi = findBooking(id);
+
+    if (bi == -1)
+    {
+        cout << "Booking not found.\n";
+        return;
+    }
+
+    if (bookings[bi].status == "Cancelled" ||
+        bookings[bi].status == "Completed")
+    {
+        cout << "This booking cannot be cancelled.\n";
+        return;
+    }
+
+    int sessionID = bookings[bi].sessionID;
+
+    if (bookings[bi].status == "Confirmed")
+    {
+        refundIndex(bi);
+    }
+
+    bookings[bi].status = "Cancelled";
+    cout << "Booking cancelled.\n";
+
+    promoteWaiting(sessionID);
+}
+
+void viewWaitingList()
+{
+    if (waitingList.empty())
+    {
+        cout << "Waiting list is empty.\n";
+        return;
+    }
+
+    cout << "\n========== WAITING LIST ==========\n";
+
+    for (int i = 0; i < (int)waitingList.size(); i++)
+    {
+        cout << "Position: " << i + 1;
+        cout << " | Session ID: " << waitingList[i].sessionID;
+        cout << " | Learner ID: " << waitingList[i].learnerID << "\n";
+    }
+}
+
+void filterSessions()
+{
+    string category = getText("Enter category: ");
+    string date = getText("Enter date: ");
+    string status = getText("Enter status: ");
+
+    bool found = false;
+
+    for (int i = 0; i < (int)sessions.size(); i++)
+    {
+        if ((category == "*" || sessions[i].category == category) &&
+            (date == "*" || sessions[i].date == date) &&
+            (status == "*" || sessions[i].status == status))
+        {
+            cout << "\nSession ID: " << sessions[i].id;
+            cout << "\nTopic: " << sessions[i].topic;
+            cout << "\nCategory: " << sessions[i].category;
+            cout << "\nDate: " << sessions[i].date;
+            cout << "\nStatus: " << sessions[i].status << "\n";
+
+            found = true;
+        }
+    }
+
+    if (!found)
+        cout << "No matching sessions found.\n";
+
+    cout << "Use * to ignore a filter.\n";
+}
+
+void sortSessions()
+{
+    cout << "1. Sort by ID\n";
+    cout << "2. Sort by topic\n";
+    cout << "3. Sort by date\n";
+
+    int choice = getInt("Enter choice: ");
+
+    if (choice == 1)
+    {
+        sort(sessions.begin(), sessions.end(),
+             [](Session a, Session b)
+             {
+                 return a.id < b.id;
+             });
+    }
+    else if (choice == 2)
+    {
+        sort(sessions.begin(), sessions.end(),
+             [](Session a, Session b)
+             {
+                 return a.topic < b.topic;
+             });
+    }
+    else if (choice == 3)
+    {
+        sort(sessions.begin(), sessions.end(),
+             [](Session a, Session b)
+             {
+                 return a.date < b.date;
+             });
+    }
+    else
+    {
+        cout << "Invalid choice.\n";
+        return;
+    }
+
+    cout << "Sessions sorted.\n";
+    displaySessions();
+}
+
+void attendanceReport()
+{
+    bool found = false;
+    cout << "\n========== ATTENDANCE REPORT ==========\n";
+
+    for (int i = 0; i < (int)bookings.size(); i++)
+    {
+        if (bookings[i].attendance != "Not Marked")
+        {
+            cout << "Booking ID: " << bookings[i].id;
+            cout << " | Learner ID: " << bookings[i].learnerID;
+            cout << " | Attendance: " << bookings[i].attendance << "\n";
+
+            found = true;
+        }
+    }
+
+    if (!found)
+        cout << "No attendance records found.\n";
+}
+
+void feedbackReport()
+{
+    bool found = false;
+    cout << "\n========== FEEDBACK REPORT ==========\n";
+
+    for (int i = 0; i < (int)bookings.size(); i++)
+    {
+        if (bookings[i].rating >= 1)
+        {
+            cout << "Booking ID: " << bookings[i].id;
+            cout << "\nRating: " << bookings[i].rating;
+            cout << "\nFeedback: " << bookings[i].feedback << "\n";
+
+            found = true;
+        }
+    }
+
+    if (!found)
+        cout << "No feedback available.\n";
+}
+
+void paymentReport()
+{
+    cout << "\n========== PAYMENT REPORT ==========\n";
+
+    for (int i = 0; i < (int)bookings.size(); i++)
+    {
+        cout << "\nBooking ID: " << bookings[i].id;
+        cout << "\nTotal fee: " << bookings[i].totalFee;
+        cout << "\nPaid: " << bookings[i].paid;
+        cout << "\nRefunded: " << bookings[i].refunded;
+        cout << "\nOutstanding: "
+             << bookings[i].totalFee - bookings[i].paid << "\n";
+    }
+
+    if (bookings.empty())
+        cout << "No payment records found.\n";
+}
+
+void summaryReport()
+{
+    int confirmed = 0;
+    int completed = 0;
+    int pending = 0;
+    int cancelled = 0;
+    int waiting = 0;
+
+    double totalFees = 0;
+    double totalPaid = 0;
+    double totalRefunded = 0;
+
+    for (int i = 0; i < (int)bookings.size(); i++)
+    {
+        if (bookings[i].status == "Confirmed")
+            confirmed++;
+        else if (bookings[i].status == "Completed")
+            completed++;
+        else if (bookings[i].status == "Pending")
+            pending++;
+        else if (bookings[i].status == "Cancelled")
+            cancelled++;
+        else if (bookings[i].status == "Waiting")
+            waiting++;
+
+        if (bookings[i].status != "Cancelled")
+            totalFees += bookings[i].totalFee;
+
+        totalPaid += bookings[i].paid;
+        totalRefunded += bookings[i].refunded;
+    }
+
+    cout << "\n========== SUMMARY REPORT ==========\n";
+    cout << "Total users: " << users.size() << "\n";
+    cout << "Total sessions: " << sessions.size() << "\n";
+    cout << "Total bookings: " << bookings.size() << "\n";
+    cout << "Confirmed: " << confirmed << "\n";
+    cout << "Completed: " << completed << "\n";
+    cout << "Pending: " << pending << "\n";
+    cout << "Cancelled: " << cancelled << "\n";
+    cout << "Waiting: " << waiting << "\n";
+    cout << "Waiting-list records: " << waitingList.size() << "\n";
+
+    cout << fixed << setprecision(2);
+
+    cout << "Total fees: " << totalFees << "\n";
+    cout << "Total payments: " << totalPaid << "\n";
+    cout << "Total refunds: " << totalRefunded << "\n";
+    cout << "Outstanding balance: "
+         << totalFees - totalPaid + totalRefunded << "\n";
+}
+
+void exceptionReport()
+{
+    bool found = false;
+    cout << "\n========== EXCEPTION REPORT ==========\n";
+
+    for (int i = 0; i < (int)bookings.size(); i++)
+    {
+        if (bookings[i].status == "Pending")
+        {
+            cout << "Pending booking: " << bookings[i].id << "\n";
+            found = true;
+        }
+    }
+
+    for (int i = 0; i < (int)sessions.size(); i++)
+    {
+        int remaining = sessions[i].capacity -
+                        occupiedSeats(sessions[i].id);
+
+        if (remaining >= 0 && remaining <= 1)
+        {
+            cout << "Low capacity session: " << sessions[i].id;
+            cout << " | Remaining seats: " << remaining << "\n";
+            found = true;
+        }
+    }
+
+    if (!found)
+        cout << "No exceptions found.\n";
+}
+
+template <typename T>
+bool readValue(ifstream &file, T &value)
+{
+    string line;
+    getline(file, line);
+
+    stringstream ss(line);
+
+    if (!(ss >> value))
+        return false;
+
+    ss >> ws;
+    return ss.eof();
+}
+
+bool readLine(ifstream &file, string &value)
+{
+    return (bool)getline(file, value);
+}
+
+void saveText()
+{
+    ofstream file("peertopeer.txt");
+
+    if (!file)
+    {
+        cout << "Cannot open text file.\n";
+        return;
+    }
+
+    file << users.size() << "\n";
+
+    for (int i = 0; i < (int)users.size(); i++)
+    {
+        file << users[i].id << "\n"
+             << users[i].name << "\n"
+             << users[i].skill_offered << "\n"
+             << users[i].skill_required << "\n"
+             << users[i].availability << "\n";
+    }
+
+    file << sessions.size() << "\n";
+
+    for (int i = 0; i < (int)sessions.size(); i++)
+    {
+        file << sessions[i].id << "\n"
+             << sessions[i].mentorID << "\n"
+             << sessions[i].topic << "\n"
+             << sessions[i].category << "\n"
+             << sessions[i].date << "\n"
+             << sessions[i].capacity << "\n"
+             << sessions[i].hours << "\n"
+             << sessions[i].rate << "\n"
+             << sessions[i].status << "\n";
+    }
+
+    file << bookings.size() << "\n";
+
+    for (int i = 0; i < (int)bookings.size(); i++)
+    {
+        file << bookings[i].id << "\n"
+             << bookings[i].sessionID << "\n"
+             << bookings[i].learnerID << "\n"
+             << bookings[i].status << "\n"
+             << bookings[i].attendance << "\n"
+             << bookings[i].feedback << "\n"
+             << bookings[i].rating << "\n"
+             << bookings[i].totalFee << "\n"
+             << bookings[i].paid << "\n"
+             << bookings[i].refunded << "\n";
+    }
+
+    file << waitingList.size() << "\n";
+
+    for (int i = 0; i < (int)waitingList.size(); i++)
+    {
+        file << waitingList[i].sessionID << "\n"
+             << waitingList[i].learnerID << "\n";
+    }
+
+    if (!file)
+    {
+        cout << "Error saving text data.\n";
+        return;
+    }
+
+    cout << "Text data saved successfully.\n";
+}
+
+void loadText()
+{
+    ifstream file("peertopeer.txt");
+
+    if (!file)
+    {
+        cout << "No previous text data found.\n";
+        return;
+    }
+
+    vector<User> tempUsers;
+    vector<Session> tempSessions;
+    vector<Booking> tempBookings;
+    vector<Waiting> tempWaitingList;
+
+    int count;
+
+    if (!readValue(file, count) || count < 0 || count > 10000)
+    {
+        cout << "Invalid user data.\n";
+        return;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        User u;
+
+        if (!readValue(file, u.id) ||
+            !readLine(file, u.name) ||
+            !readLine(file, u.skill_offered) ||
+            !readLine(file, u.skill_required) ||
+            !readLine(file, u.availability))
+        {
+            cout << "Error loading users.\n";
+            return;
+        }
+
+        tempUsers.push_back(u);
+    }
+
+    if (!readValue(file, count) || count < 0 || count > 10000)
+    {
+        cout << "Invalid session data.\n";
+        return;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        Session s;
+
+        if (!readValue(file, s.id) ||
+            !readValue(file, s.mentorID) ||
+            !readLine(file, s.topic) ||
+            !readLine(file, s.category) ||
+            !readLine(file, s.date) ||
+            !readValue(file, s.capacity) ||
+            !readValue(file, s.hours) ||
+            !readValue(file, s.rate) ||
+            !readLine(file, s.status))
+        {
+            cout << "Error loading sessions.\n";
+            return;
+        }
+
+        tempSessions.push_back(s);
+    }
+
+    if (!readValue(file, count) || count < 0 || count > 10000)
+    {
+        cout << "Invalid booking data.\n";
+        return;
+    }
+
+    int maxBookingID = 0;
+
+    for (int i = 0; i < count; i++)
+    {
+        Booking b;
+
+        if (!readValue(file, b.id) ||
+            !readValue(file, b.sessionID) ||
+            !readValue(file, b.learnerID) ||
+            !readLine(file, b.status) ||
+            !readLine(file, b.attendance) ||
+            !readLine(file, b.feedback) ||
+            !readValue(file, b.rating) ||
+            !readValue(file, b.totalFee) ||
+            !readValue(file, b.paid) ||
+            !readValue(file, b.refunded))
+        {
+            cout << "Error loading bookings.\n";
+            return;
+        }
+
+        if (b.id > maxBookingID)
+            maxBookingID = b.id;
+
+        tempBookings.push_back(b);
+    }
+
+    if (!readValue(file, count) || count < 0 || count > 10000)
+    {
+        cout << "Invalid waiting list data.\n";
+        return;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        Waiting w;
+
+        if (!readValue(file, w.sessionID) ||
+            !readValue(file, w.learnerID))
+        {
+            cout << "Error loading waiting list.\n";
+            return;
+        }
+
+        tempWaitingList.push_back(w);
+    }
+
+    users = tempUsers;
+    sessions = tempSessions;
+    bookings = tempBookings;
+    waitingList = tempWaitingList;
+
+    nextBookingID = maxBookingID + 1;
+    cout << "Text data loaded successfully.\n";
+}
+
+void writeString(ofstream &file, const string &value)
+{
+    int length = (int)value.size();
+
+    file.write((char*)&length, sizeof(length));
+
+    if (length > 0)
+        file.write(value.c_str(), length);
+}
+
+bool readString(ifstream &file, string &value)
+{
+    int length;
+
+    if (!file.read((char*)&length, sizeof(length)))
+        return false;
+
+    if (length < 0 || length > 100000)
+        return false;
+
+    value.clear();
+
+    if (length > 0)
+    {
+        value.resize(length);
+
+        if (!file.read(&value[0], length))
+            return false;
+    }
+
+    return true;
+}
+
+void saveBinary()
+{
+    ofstream file("peertopeer.bin", ios::binary);
+
+    if (!file)
+    {
+        cout << "Cannot open binary file.\n";
+        return;
+    }
+
+    int count = (int)users.size();
+    file.write((char*)&count, sizeof(count));
+
+    for (int i = 0; i < count; i++)
+    {
+        file.write((char*)&users[i].id, sizeof(users[i].id));
+        writeString(file, users[i].name);
+        writeString(file, users[i].skill_offered);
+        writeString(file, users[i].skill_required);
+        writeString(file, users[i].availability);
+    }
+
+    count = (int)sessions.size();
+    file.write((char*)&count, sizeof(count));
+
+    for (int i = 0; i < count; i++)
+    {
+        file.write((char*)&sessions[i].id, sizeof(int));
+        file.write((char*)&sessions[i].mentorID, sizeof(int));
+        writeString(file, sessions[i].topic);
+        writeString(file, sessions[i].category);
+        writeString(file, sessions[i].date);
+        file.write((char*)&sessions[i].capacity, sizeof(int));
+        file.write((char*)&sessions[i].hours, sizeof(double));
+        file.write((char*)&sessions[i].rate, sizeof(double));
+        writeString(file, sessions[i].status);
+    }
+
+    count = (int)bookings.size();
+    file.write((char*)&count, sizeof(count));
+
+    for (int i = 0; i < count; i++)
+    {
+        file.write((char*)&bookings[i].id, sizeof(int));
+        file.write((char*)&bookings[i].sessionID, sizeof(int));
+        file.write((char*)&bookings[i].learnerID, sizeof(int));
+        writeString(file, bookings[i].status);
+        writeString(file, bookings[i].attendance);
+        writeString(file, bookings[i].feedback);
+        file.write((char*)&bookings[i].rating, sizeof(int));
+        file.write((char*)&bookings[i].totalFee, sizeof(double));
+        file.write((char*)&bookings[i].paid, sizeof(double));
+        file.write((char*)&bookings[i].refunded, sizeof(double));
+    }
+
+    count = (int)waitingList.size();
+    file.write((char*)&count, sizeof(count));
+
+    for (int i = 0; i < count; i++)
+    {
+        file.write((char*)&waitingList[i].sessionID, sizeof(int));
+        file.write((char*)&waitingList[i].learnerID, sizeof(int));
+    }
+
+    if (!file)
+    {
+        cout << "Error saving binary data.\n";
+        return;
+    }
+
+    cout << "Binary data saved successfully.\n";
+}
+
+void loadBinary()
+{
+    ifstream file("peertopeer.bin", ios::binary);
+
+    if (!file)
+    {
+        cout << "Binary file not found.\n";
+        return;
+    }
+
+    vector<User> tempUsers;
+    vector<Session> tempSessions;
+    vector<Booking> tempBookings;
+    vector<Waiting> tempWaitingList;
+
+    int count;
+
+    if (!file.read((char*)&count, sizeof(count)) ||
+        count < 0 || count > 10000)
+    {
+        cout << "Invalid binary user data.\n";
+        return;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        User u;
+
+        if (!file.read((char*)&u.id, sizeof(u.id)) ||
+            !readString(file, u.name) ||
+            !readString(file, u.skill_offered) ||
+            !readString(file, u.skill_required) ||
+            !readString(file, u.availability))
+        {
+            cout << "Error loading binary users.\n";
+            return;
+        }
+
+        tempUsers.push_back(u);
+    }
+
+    if (!file.read((char*)&count, sizeof(count)) ||
+        count < 0 || count > 10000)
+    {
+        cout << "Invalid binary session data.\n";
+        return;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        Session s;
+
+        if (!file.read((char*)&s.id, sizeof(int)) ||
+            !file.read((char*)&s.mentorID, sizeof(int)) ||
+            !readString(file, s.topic) ||
+            !readString(file, s.category) ||
+            !readString(file, s.date) ||
+            !file.read((char*)&s.capacity, sizeof(int)) ||
+            !file.read((char*)&s.hours, sizeof(double)) ||
+            !file.read((char*)&s.rate, sizeof(double)) ||
+            !readString(file, s.status))
+        {
+            cout << "Error loading binary sessions.\n";
+            return;
+        }
+
+        tempSessions.push_back(s);
+    }
+
+    if (!file.read((char*)&count, sizeof(count)) ||
+        count < 0 || count > 10000)
+    {
+        cout << "Invalid binary booking data.\n";
+        return;
+    }
+
+    int maxBookingID = 0;
+
+    for (int i = 0; i < count; i++)
+    {
+        Booking b;
+
+        if (!file.read((char*)&b.id, sizeof(int)) ||
+            !file.read((char*)&b.sessionID, sizeof(int)) ||
+            !file.read((char*)&b.learnerID, sizeof(int)) ||
+            !readString(file, b.status) ||
+            !readString(file, b.attendance) ||
+            !readString(file, b.feedback) ||
+            !file.read((char*)&b.rating, sizeof(int)) ||
+            !file.read((char*)&b.totalFee, sizeof(double)) ||
+            !file.read((char*)&b.paid, sizeof(double)) ||
+            !file.read((char*)&b.refunded, sizeof(double)))
+        {
+            cout << "Error loading binary bookings.\n";
+            return;
+        }
+
+        if (b.id > maxBookingID)
+            maxBookingID = b.id;
+
+        tempBookings.push_back(b);
+    }
+
+    if (!file.read((char*)&count, sizeof(count)) ||
+        count < 0 || count > 10000)
+    {
+        cout << "Invalid binary waiting-list data.\n";
+        return;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        Waiting w;
+
+        if (!file.read((char*)&w.sessionID, sizeof(int)) ||
+            !file.read((char*)&w.learnerID, sizeof(int)))
+        {
+            cout << "Error loading binary waiting list.\n";
+            return;
+        }
+
+        tempWaitingList.push_back(w);
+    }
+
+    users = tempUsers;
+    sessions = tempSessions;
+    bookings = tempBookings;
+    waitingList = tempWaitingList;
+
+    nextBookingID = maxBookingID + 1;
+    cout << "Binary data loaded successfully.\n";
+}
+
+void showMenu()
+{
+    cout << "\n====================================\n";
+    cout << "       PEER LEARNING SYSTEM\n";
+    cout << "====================================\n";
+
+    cout << "1. Register Learner\n";
+    cout << "2. View Learners\n";
+    cout << "3. Search Learner\n";
+    cout << "4. Modify Learner\n";
+    cout << "5. Find Peer Matches\n";
+    cout << "6. Create Session\n";
+    cout << "7. View Sessions\n";
+    cout << "8. Book Session\n";
+    cout << "9. Approve Booking\n";
+    cout << "10. Mark Attendance\n";
+    cout << "11. Give Feedback\n";
+    cout << "12. Attendance Report\n";
+    cout << "13. Feedback Report\n";
+    cout << "14. Complete Booking\n";
+    cout << "15. Cancel Booking\n";
+    cout << "16. Make Payment\n";
+    cout << "17. Refund Booking\n";
+    cout << "18. View Waiting List\n";
+    cout << "19. Filter Sessions\n";
+    cout << "20. Sort Sessions\n";
+    cout << "21. Payment Report\n";
+    cout << "22. Summary Report\n";
+    cout << "23. Exception Report\n";
+    cout << "24. Save Binary\n";
+    cout << "25. Load Binary\n";
+    cout << "26. Save Text\n";
+    cout << "27. Exit\n";
+
+    cout << "====================================\n";
+}
+
+int main()
+{
+    loadText();
+
+    int choice;
+
+    do
+    {
+        showMenu();
+        choice = getInt("Enter your choice: ");
+
+        switch (choice)
+        {
+            case 1:
+                registerUser();
+                break;
+
+            case 2:
+                displayUsers();
+                break;
+
+            case 3:
+                searchUser();
+                break;
+
+            case 4:
+                modifyUser();
+                break;
+
+            case 5:
+                findPeerMatches();
+                break;
+
+            case 6:
+                createSession();
+                break;
+
+            case 7:
+                displaySessions();
+                break;
+
+            case 8:
+                bookSession();
+                break;
+
+            case 9:
+                approveBooking();
+                break;
+
+            case 10:
+                markAttendance();
+                break;
+
+            case 11:
+                giveFeedback();
+                break;
+
+            case 12:
+                attendanceReport();
+                break;
+
+            case 13:
+                feedbackReport();
+                break;
+
+            case 14:
+                completeSession();
+                break;
+
+            case 15:
+                cancelBooking();
+                break;
+
+            case 16:
+                makePayment();
+                break;
+
+            case 17:
+                refundBooking();
+                break;
+
+            case 18:
+                viewWaitingList();
+                break;
+
+            case 19:
+                filterSessions();
+                break;
+
+            case 20:
+                sortSessions();
+                break;
+
+            default:
+                cout << "Invalid menu choice. Try again.\n";
+        }
+
+    } while (choice != 20);
+
+    return 0;
+}
